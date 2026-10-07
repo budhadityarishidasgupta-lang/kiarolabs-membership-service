@@ -2,6 +2,8 @@ import random
 import uuid
 import json
 import logging
+import re
+import unicodedata
 from datetime import datetime, timezone, timedelta
 
 from app.database import get_connection
@@ -68,6 +70,26 @@ def clean_text(value):
     if text.lower() == "nan":
         return ""
     return text
+
+
+def normalize_spelling_answer(value: str | None) -> str:
+    """Compare answers by spelling content, not keyboard typography."""
+    text = unicodedata.normalize("NFKC", str(value or "")).strip().casefold()
+    text = text.translate(str.maketrans({
+        "\u2018": "'",  # left single quotation mark
+        "\u2019": "'",  # right single quotation mark / smart apostrophe
+        "\u201b": "'",  # single high-reversed-9 quotation mark
+        "\u2032": "'",  # prime character used as an apostrophe on tablets
+        "\u02bc": "'",  # modifier letter apostrophe
+        "\uff07": "'",  # full-width apostrophe
+        "\u2010": "-",  # hyphen
+        "\u2011": "-",  # non-breaking hyphen
+        "\u2012": "-",  # figure dash
+        "\u2013": "-",  # en dash
+        "\u2014": "-",  # em dash
+        "\uff0d": "-",  # full-width hyphen
+    }))
+    return re.sub(r"\s+", " ", text)
 
 
 def mask_word(word: str, patterns: list = None, blanks_count: int = 2):
@@ -693,7 +715,7 @@ def submit_spelling_answer(
         clean_hint = clean_text(details["hint"])
         clean_example = clean_text(details["example_sentence"])
 
-        correct = answer.strip().lower() == clean_correct_word.lower()
+        correct = normalize_spelling_answer(answer) == normalize_spelling_answer(clean_correct_word)
         pattern_hint = None
 
         if not correct:
