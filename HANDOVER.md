@@ -44,3 +44,12 @@ This is an append-only engineering record. Use Europe/Berlin local timestamps (C
 4. Add isolated automated tests for missing/inactive/placeholder papers, exact keys, timer expiry, answer validation, repeated/concurrent submission, ownership, resume, content mutation and historical score stability. Run existing regression tests before routing changes.
 5. Review activation separately, UAT with approved account, then only release after explicit approval and documented acceptance.
 6. Only the documentation is being committed in the review branch; no app code, DB, Render settings or production branch changes are authorized by this audit.
+
+## 2026-12-20 12:13 CET — admin login investigation (OPEN)
+
+**Layer:** Authentication, database, deployment. **Risk:** SAFE read-only investigation; no production mutation authorized.
+- User reported inability to log in using the designated admin/UAT account. Error/status not yet supplied.
+- Verified main at `abbd2755c48904831aa12e60255ab34a769bddd0`. PR #136 is merged; comparison against pre-VR main `215117e78a219262aeb3d1e2abb1ed691b224a0e` shows only the three VR MVP additions and HANDOVER.md. No authentication, login or DB connection code changes in this comparison.
+- Current `app/main.py` /login authenticates exclusively against the newest membership row by normalized email, checks password hash, resolves the users row and checks its is_active flag, then returns its role in the JWT. Missing/invalid membership credentials produce 401; inactive users produce 403. The database connection uses DATABASE_URL.
+- Runtime verification pending: requested confirmation of Render workspace and exact symptom. Need read-only deploy/log checks, then if needed account metadata only (membership row existence, hash present, user row count, active status, role), without retrieving password hash or credentials.
+- No password resets, manual database edits, code patches, restarts or deploys were made. Root cause not established. Do not merge unrelated changes while diagnosing.
