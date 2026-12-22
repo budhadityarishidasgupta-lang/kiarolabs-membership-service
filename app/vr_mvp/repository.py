@@ -102,7 +102,10 @@ def get_session(session_id: int, user_id: int) -> dict | None:
     try:
         cur.execute("""
             SELECT id, paper_code, started_at, submitted_at, status, duration_minutes, score, total,
-                   GREATEST(0, duration_minutes * 60 - EXTRACT(EPOCH FROM (NOW() - started_at)))::INTEGER
+                   CASE WHEN status = 'IN_PROGRESS'
+                        THEN GREATEST(0, CEIL(EXTRACT(EPOCH FROM
+                            (started_at + duration_minutes * INTERVAL '1 minute' - clock_timestamp()))))::INTEGER
+                        ELSE 0 END
             FROM vr_test_sessions WHERE id=%s AND user_id=%s
         """, (session_id, user_id))
         row = cur.fetchone()
@@ -114,12 +117,26 @@ def get_session(session_id: int, user_id: int) -> dict | None:
         cur.close(); conn.close()
 
 
+def _deadline_reached(cur, session_id: int, user_id: int) -> bool:
+    """Check database time after the caller has acquired the session row lock."""
+    cur.execute("""
+        SELECT clock_timestamp() >= started_at + duration_minutes * INTERVAL '1 minute'
+        FROM vr_test_sessions WHERE id=%s AND user_id=%s
+    """, (session_id, user_id))
+    row = cur.fetchone()
+    if row is None:
+        raise ValueError('Session not found')
+    return bool(row[0])
+
+
 def save_answer(session_id: int, user_id: int, question_number: int, selected_answer: str) -> None:
     conn=get_connection(); cur=conn.cursor()
     try:
         cur.execute("SELECT status FROM vr_test_sessions WHERE id=%s AND user_id=%s FOR UPDATE", (session_id,user_id))
         row=cur.fetchone()
         if not row or row[0] != 'IN_PROGRESS': raise ValueError('Session is not active')
+        if _deadline_reached(cur, session_id, user_id):
+            raise ValueError('Session time expired')
         cur.execute("""
             INSERT INTO vr_test_session_answers(session_id, question_number, selected_answer)
             VALUES (%s,%s,%s)
@@ -141,12 +158,15 @@ def submit_session(session_id: int, user_id: int, timed_out: bool=False) -> dict
         if not row: raise ValueError('Session not found')
         paper_code,status=row
         if status == 'IN_PROGRESS':
+            expired = _deadline_reached(cur, session_id, user_id)
+            if timed_out and not expired:
+                raise ValueError('Session time remains')
             answers={int(a['question_number']):str(a['correct_answer']).strip().upper() for a in get_vr_answers_for_paper(paper_code)}
             cur.execute("SELECT question_number,selected_answer FROM vr_test_session_answers WHERE session_id=%s", (session_id,))
             selected={int(q):str(a).strip().upper() for q,a in cur.fetchall()}
             score=sum(1 for q,correct in answers.items() if selected.get(q)==correct)
-            cur.execute("UPDATE vr_test_sessions SET submitted_at=NOW(),status=%s,score=%s WHERE id=%s",
-                        ('TIMED_OUT' if timed_out else 'SUBMITTED',score,session_id))
+            cur.execute("UPDATE vr_test_sessions SET submitted_at=clock_timestamp(),status=%s,score=%s WHERE id=%s",
+                        ('TIMED_OUT' if expired else 'SUBMITTED',score,session_id))
             # Append-only final attempts; no update/delete of history.
             for q in range(1,36):
                 answer=selected.get(q,'')
