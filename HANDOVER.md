@@ -54,3 +54,6 @@ This is an append-only engineering record. Use Europe/Berlin local timestamps (C
 - `tests/test_vr_mvp_deadline.py`: nine passing isolated unittest cases using stand-in repository dependencies/cursors; verify lock-before-clock ordering, normal and late submission, early/late timeout, answer expiry, missing/terminal session and repeated finalization. Both changed Python modules compile.
 - Limitations: no actual Postgres lock/clock integration test, full regression suite, authenticated end-to-end UAT or proof of scoring/content correctness. Existing online/printable format and versioning blockers remain. Tests are not evidence of production readiness.
 - Next: real isolated Postgres transaction/concurrency checks and online content/session contract; leverage the already-reviewed frontend UAT source. Preserve existing printable and other learning app data. Main/deployed code untouched and no production writes.
+
+### 2026-12-22 16:05 CET — additional SQL expression sanity check
+- PostgreSQL evaluated six synthetic timing cases in a read-only SELECT (no tables referenced or modified): positive fractional seconds round up, exact deadline and overdue return zero, terminal states report zero. All six matched expected values. This validates expression behavior, not concurrent transactions. Draft PR #139 remains gated; no activation or deploy.
