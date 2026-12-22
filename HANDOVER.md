@@ -44,3 +44,13 @@ This is an append-only engineering record. Use Europe/Berlin local timestamps (C
 4. Add isolated automated tests for missing/inactive/placeholder papers, exact keys, timer expiry, answer validation, repeated/concurrent submission, ownership, resume, content mutation and historical score stability. Run existing regression tests before routing changes.
 5. Review activation separately, UAT with approved account, then only release after explicit approval and documented acceptance.
 6. Only the documentation is being committed in the review branch; no app code, DB, Render settings or production branch changes are authorized by this audit.
+
+## 2026-12-22 16:04 CET — milestone M2.1: VR server-owned deadline
+
+**Layer:** VR repository/API. **Risk:** SAFE isolated feature branch; activation remains RISKY and explicitly out of scope. Tracked under [milestone #138](https://github.com/budhadityarishidasgupta-lang/kiarolabs-membership-service/issues/138).
+
+- `app/vr_mvp/repository.py`: read database clock after acquiring session row lock, reject expired answer writes, reject early explicit timeout, derive final timeout status from actual server deadline, and return zero remaining time for terminal sessions. Final attempts remain append-only; unchanged repeat-submit guard. No new tables, no schema migration, no cross-app SQL.
+- `app/vr_mvp/router.py`: delegate timeout enforcement to repository and map rejected timeout request to HTTP 409. Existing session ownership and access checks unchanged. Router still unregistered on main.
+- `tests/test_vr_mvp_deadline.py`: nine passing isolated unittest cases using stand-in repository dependencies/cursors; verify lock-before-clock ordering, normal and late submission, early/late timeout, answer expiry, missing/terminal session and repeated finalization. Both changed Python modules compile.
+- Limitations: no actual Postgres lock/clock integration test, full regression suite, authenticated end-to-end UAT or proof of scoring/content correctness. Existing online/printable format and versioning blockers remain. Tests are not evidence of production readiness.
+- Next: real isolated Postgres transaction/concurrency checks and online content/session contract; leverage the already-reviewed frontend UAT source. Preserve existing printable and other learning app data. Main/deployed code untouched and no production writes.
