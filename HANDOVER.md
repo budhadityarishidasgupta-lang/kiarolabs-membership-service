@@ -44,3 +44,13 @@ This is an append-only engineering record. Use Europe/Berlin local timestamps (C
 4. Add isolated automated tests for missing/inactive/placeholder papers, exact keys, timer expiry, answer validation, repeated/concurrent submission, ownership, resume, content mutation and historical score stability. Run existing regression tests before routing changes.
 5. Review activation separately, UAT with approved account, then only release after explicit approval and documented acceptance.
 6. Only the documentation is being committed in the review branch; no app code, DB, Render settings or production branch changes are authorized by this audit.
+
+## 2026-12-22 15:59 CET — UAT roadmap resumed
+
+**Layer:** architecture, repository, UI, release governance. **Risk:** SAFE review only; activating unfinished UAT functionality is RISKY.
+- The backend main code and handover from PR #136 remain the reference baseline. Latest deployed commit and repository baseline match. Existing release gates continue to apply.
+- Frontend draft PR #1 in growth-leap-studio remains open; 159 changed files cover VR content pipeline, VR adaptive learning and NVR V2, so separate review by responsibility is required before integration.
+- Source review: UAT VR page imports its bundled CSV data, scores answers and persists adaptive events to browser-local storage; it does not use the backend VR MVP endpoints. UAT mock format is 35 questions/30 minutes, with separate 15-question learn and 25-question practice modes. Existing canonical printable paper behavior must be preserved; do not truncate or rewrite it to fit the online session contract.
+- Read-only runtime checks completed. Confirm the online curriculum/content source and format contract before writing or activating backend integration. Maintain a distinct VR-scoped online content/session model if required, on the same Postgres database, using repository-bound SQL and CSV-idempotent ingestion. Do not copy data between learning domains or infer progression from UI state.
+- Next: baseline authenticated UAT for existing Maths, Grammar, NVR and other unaffected modules; independently validate the VR/NVR draft; then implement a minimal reversible VR backend content/session contract only after the intended online dataset is confirmed.
+- No application code, database schema, deployment settings or production branch changed during this checkpoint. No production release approval given.
