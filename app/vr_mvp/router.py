@@ -62,8 +62,8 @@ def submit(session_id:int,user=Depends(require_uat_user)):
 def timeout(session_id:int,user=Depends(require_uat_user)):
     session=get_session(session_id,user['learning_user_id'])
     if not session: raise HTTPException(status_code=404,detail='Session not found')
-    if session['remaining_seconds'] > 0: raise HTTPException(status_code=409,detail='Session time remains')
-    return submit_session(session_id,user['learning_user_id'],timed_out=True)
+    try: return submit_session(session_id,user['learning_user_id'],timed_out=True)
+    except ValueError as exc: raise HTTPException(status_code=409,detail=str(exc)) from exc
 
 @router.get('/sessions/{session_id}/result')
 def result(session_id:int,user=Depends(require_uat_user)):
